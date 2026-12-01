@@ -1,0 +1,119 @@
+app:
+  id: ari:cloud:ecosystem::app/c5a13e8d-7fe6-497f-ab91-f62c25196cb8
+  runtime:
+    name: nodejs24.x
+  rovo:
+    tag: shipchk
+    description: Release and sprint readiness checks for Jira, with a go/no-go
+      verdict and reasons.
+    keywords:
+      - release
+      - readiness
+      - sprint
+      - blockers
+      - risk
+
+modules:
+  rovo:agent:
+    - key: ship-check-agent
+      name: Ship Check
+      description: Tells you whether a Jira release or sprint is ready to ship, and
+        exactly what is in the way.
+      prompt: resource:agent-resource;prompts/agent-prompt.txt
+      conversationStarters:
+        - Is the next release ready to ship?
+        - What is blocking the current sprint?
+        - List the upcoming releases for this project
+      actions:
+        - list-releases
+        - check-release-readiness
+        - check-sprint-readiness
+
+  rovo:mcp:
+    - key: ship-check-mcp
+      name: Ship Check MCP
+      tools:
+        - list-releases
+        - check-release-readiness
+        - check-sprint-readiness
+
+  action:
+    - key: list-releases
+      name: List upcoming releases
+      function: listReleases
+      actionVerb: GET
+      description: |
+        List the unreleased versions (releases) of a Jira project with their
+        release dates. Use this to find the exact release name before checking
+        readiness, or when the user asks what releases are coming up.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: "The Jira project key, for example SHIP. Optional when the user is
+            viewing a Jira issue or project."
+    - key: check-release-readiness
+      name: Check release readiness
+      function: checkReleaseReadiness
+      actionVerb: GET
+      description: |
+        Assess whether a Jira release (fix version) is ready to ship. Returns a
+        GO, CAUTION or NO-GO verdict, a confidence score, progress, days left,
+        and the issue keys behind each risk.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: "The Jira project key, for example SHIP. Optional when the user is
+            viewing a Jira issue or project."
+        releaseName:
+          title: Release name
+          type: string
+          required: false
+          description: "Name of the release / fix version, for example 2.4.0. If omitted,
+            the next unreleased version by date is checked."
+    - key: check-sprint-readiness
+      name: Check sprint readiness
+      function: checkSprintReadiness
+      actionVerb: GET
+      description: |
+        Assess whether the active sprint of a Jira project is on track. Returns
+        a GO, CAUTION or NO-GO verdict, a confidence score, progress, days left,
+        and the issue keys behind each risk.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: "The Jira project key, for example SHIP. Optional when the user is
+            viewing a Jira issue or project."
+
+  jira:projectPage:
+    - key: ship-check-page
+      resource: main
+      resolver:
+        function: pageResolver
+      render: native
+      title: Ship Check
+
+  function:
+    - key: listReleases
+      handler: index.listReleases
+    - key: checkReleaseReadiness
+      handler: index.checkReleaseReadiness
+    - key: checkSprintReadiness
+      handler: index.checkSprintReadiness
+    - key: pageResolver
+      handler: index.pageResolver
+
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+  - key: agent-resource
+    path: resource/agent
+
+permissions:
+  scopes:
+    - read:jira-work
